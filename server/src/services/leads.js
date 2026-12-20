@@ -1,8 +1,12 @@
 import { ObjectId } from "mongodb";
-import { BUDGET_OPTIONS, LEAD_STATUSES, escapeRegex } from "@leaddesk/shared/validation.js";
+import { escapeRegex } from "@leaddesk/shared/validation.js";
 import { getYesterdayKolkataRange } from "../utils/dates.js";
 
 export const DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+function toIso(value) {
+  return value instanceof Date ? value.toISOString() : value;
+}
 
 /**
  * Serializes a MongoDB lead document into a plain JSON-safe object for API responses.
@@ -22,13 +26,12 @@ export function serializeLead(doc) {
     status: doc.status,
     statusHistory: (doc.statusHistory || []).map((entry) => ({
       status: entry.status,
-      changedAt: entry.changedAt instanceof Date ? entry.changedAt.toISOString() : entry.changedAt,
+      changedAt: toIso(entry.changedAt),
     })),
     submissionCount: doc.submissionCount ?? 1,
-    createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : doc.createdAt,
-    updatedAt: doc.updatedAt instanceof Date ? doc.updatedAt.toISOString() : doc.updatedAt,
-    lastSubmittedAt:
-      doc.lastSubmittedAt instanceof Date ? doc.lastSubmittedAt.toISOString() : doc.lastSubmittedAt,
+    createdAt: toIso(doc.createdAt),
+    updatedAt: toIso(doc.updatedAt),
+    lastSubmittedAt: toIso(doc.lastSubmittedAt),
     webhook: doc.webhook || {
       status: "none",
       attempts: 0,
@@ -217,7 +220,8 @@ export async function updateLeadStatus(db, id, newStatus, now = new Date()) {
 }
 
 /**
- * Aggregates yesterday's lead counts (Asia/Kolkata day boundaries) by status and budget.
+ * Counts leads created yesterday (Asia/Kolkata day boundaries) by status and budget.
+ * Uses a small projection so we only pull the two fields needed for counting.
  *
  * @param {import("mongodb").Db} db - Active MongoDB database.
  * @param {Date} [now] - Reference time (injectable for tests).
@@ -226,33 +230,25 @@ export async function updateLeadStatus(db, id, newStatus, now = new Date()) {
 export async function getDailySummary(db, now = new Date()) {
   const { date, start, end } = getYesterdayKolkataRange(now);
 
-  const [facet] = await db
+  const docs = await db
     .collection("leads")
-    .aggregate([
-      { $match: { createdAt: { $gte: start, $lt: end } } },
-      {
-        $facet: {
-          total: [{ $count: "count" }],
-          byStatus: [{ $group: { _id: "$status", count: { $sum: 1 } } }],
-          byBudget: [{ $group: { _id: "$budget", count: { $sum: 1 } } }],
-        },
-      },
-    ])
+    .find(
+      { createdAt: { $gte: start, $lt: end } },
+      { projection: { status: 1, budget: 1 } }
+    )
     .toArray();
 
-  const byStatus = Object.fromEntries(LEAD_STATUSES.map((s) => [s, 0]));
-  for (const row of facet?.byStatus || []) {
-    if (row._id in byStatus) byStatus[row._id] = row.count;
-  }
+  const byStatus = { new: 0, contacted: 0, qualified: 0, lost: 0 };
+  const byBudget = { "Under 50k": 0, "50k-2L": 0, "2L-10L": 0, "10L+": 0 };
 
-  const byBudget = Object.fromEntries(BUDGET_OPTIONS.map((b) => [b, 0]));
-  for (const row of facet?.byBudget || []) {
-    if (row._id in byBudget) byBudget[row._id] = row.count;
+  for (const lead of docs) {
+    if (lead.status in byStatus) byStatus[lead.status] += 1;
+    if (lead.budget in byBudget) byBudget[lead.budget] += 1;
   }
 
   return {
     date,
-    total: facet?.total?.[0]?.count ?? 0,
+    total: docs.length,
     byStatus,
     byBudget,
   };
