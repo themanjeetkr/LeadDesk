@@ -1,0 +1,13 @@
+{
+  "name": "@leaddesk/shared",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./validation.js": "./validation.js"
+  },
+  "dependencies": {
+    "zod": "^3.24.2"
+  }
+}
+
