@@ -59,15 +59,16 @@ export async function ensureIndexes(db) {
   const leads = db.collection("leads");
   const rateLimits = db.collection("rate_limits");
 
-  await Promise.all([
-    leads.createIndex({ email: 1 }),
-    leads.createIndex({ phone: 1 }),
-    leads.createIndex({ createdAt: -1 }),
-    leads.createIndex({ budget: 1 }),
-    // Unique key prevents duplicate bucket documents under concurrent requests.
-    rateLimits.createIndex({ key: 1 }, { unique: true }),
-    // expireAfterSeconds: 0 tells MongoDB to delete docs once expiresAt passes.
-    rateLimits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-  ]);
+  // Indexes for duplicate lookup, newest-first sorting, and budget filtering.
+  await leads.createIndex({ email: 1 });
+  await leads.createIndex({ phone: 1 });
+  await leads.createIndex({ createdAt: -1 });
+  await leads.createIndex({ budget: 1 });
+
+  // Unique key prevents duplicate rate-limit buckets when requests arrive together.
+  await rateLimits.createIndex({ key: 1 }, { unique: true });
+
+  // TTL index: expireAfterSeconds: 0 deletes each bucket right after expiresAt.
+  await rateLimits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 }
 
