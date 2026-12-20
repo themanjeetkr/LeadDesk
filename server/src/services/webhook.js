@@ -1,6 +1,6 @@
-const DEFAULT_BACKOFF_MS = [1000, 2000, 4000];
+const DELAYS_MS = [1000, 2000, 4000];
 
-function defaultSleep(ms) {
+function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
@@ -27,16 +27,15 @@ export async function sendQualifiedWebhook(
     webhookUrl,
     fetchFn = fetch,
     timeoutMs = 5000,
-    backoffMs = DEFAULT_BACKOFF_MS,
+    backoffMs = DELAYS_MS,
     maxAttempts = 3,
-    sleepFn = defaultSleep,
+    sleepFn = sleep,
   }
 ) {
   if (!webhookUrl) {
     return { skipped: true };
   }
 
-  const now = new Date();
   const payload = {
     event: "lead.qualified",
     lead: {
@@ -46,7 +45,7 @@ export async function sendQualifiedWebhook(
       phone: lead.phone,
       company: lead.company,
       budget: lead.budget,
-      qualifiedAt: now.toISOString(),
+      qualifiedAt: new Date().toISOString(),
     },
   };
 
@@ -75,14 +74,18 @@ export async function sendQualifiedWebhook(
 
       lastError = `HTTP ${response.status}`;
     } catch (err) {
-      lastError = err?.name === "AbortError" ? `Request timed out after ${timeoutMs}ms` : err?.message || "Webhook error";
+      if (err?.name === "AbortError") {
+        lastError = `Request timed out after ${timeoutMs}ms`;
+      } else {
+        lastError = err?.message || "Webhook error";
+      }
     } finally {
       clearTimeout(timer);
     }
 
+    // Wait before retrying (no wait after the final failed attempt).
     if (attempt < maxAttempts) {
-      const delay = backoffMs[attempt - 1] ?? backoffMs[backoffMs.length - 1] ?? 1000;
-      await sleepFn(delay);
+      await sleepFn(backoffMs[attempt - 1] ?? 4000);
     }
   }
 
