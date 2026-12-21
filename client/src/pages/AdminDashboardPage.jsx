@@ -74,6 +74,30 @@ export default function AdminDashboardPage() {
     fetchLeads();
   }, [fetchLeads]);
 
+  useEffect(() => {
+    function refreshWhenFocused() {
+      if (document.visibilityState === "visible") {
+        fetchLeads();
+      }
+    }
+
+    function refreshAfterSubmission(event) {
+      if (event.key === "leaddesk-lead-added") {
+        fetchLeads();
+      }
+    }
+
+    window.addEventListener("focus", refreshWhenFocused);
+    document.addEventListener("visibilitychange", refreshWhenFocused);
+    window.addEventListener("storage", refreshAfterSubmission);
+
+    return () => {
+      window.removeEventListener("focus", refreshWhenFocused);
+      document.removeEventListener("visibilitychange", refreshWhenFocused);
+      window.removeEventListener("storage", refreshAfterSubmission);
+    };
+  }, [fetchLeads]);
+
   async function handleStatusChange(leadId, newStatus) {
     setUpdatingId(leadId);
     setError("");
@@ -148,7 +172,9 @@ export default function AdminDashboardPage() {
         <div>
           <div className="brand">LeadDesk Dashboard</div>
           <p className="subtitle">
-            {meta.total} {meta.total === 1 ? "lead" : "leads"} matching current filters
+            {loading
+              ? "Loading leads..."
+              : `${meta.total} ${meta.total === 1 ? "lead" : "leads"} matching current filters`}
           </p>
         </div>
 

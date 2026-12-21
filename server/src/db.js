@@ -18,8 +18,19 @@ export async function connectDb(mongoUri) {
 
   client = new MongoClient(mongoUri);
   await client.connect();
-  // Use the database name from the URI path; falls back to "leaddesk" if omitted.
-  dbInstance = client.db();
+
+  // Read the database name from the URI. Local MongoDB URIs often omit it,
+  // but the application should still use the same "leaddesk" database.
+  const uriWithoutOptions = mongoUri.split("?")[0];
+  const protocolIndex = uriWithoutOptions.indexOf("://");
+  const hostAndDatabase = uriWithoutOptions.slice(protocolIndex + 3);
+  const databaseSeparatorIndex = hostAndDatabase.indexOf("/");
+  const databaseName =
+    databaseSeparatorIndex >= 0
+      ? hostAndDatabase.slice(databaseSeparatorIndex + 1)
+      : "";
+
+  dbInstance = client.db(databaseName || "leaddesk");
   return dbInstance;
 }
 

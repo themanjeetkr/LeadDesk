@@ -77,10 +77,23 @@ export function buildLeadFilter({ search = "", budget = "" } = {}) {
  * @returns {Promise<{ action: "updated" | "inserted", lead: object }>}
  */
 export async function submitLead(db, data, { ip, now = new Date() }) {
-  const leads = db.collection("leads");
   const cutoff = new Date(now.getTime() - DUPLICATE_WINDOW_MS);
 
-  const existing = await leads.findOneAndUpdate(
+  // This is the simplest way to explain the save process:
+  // 1. Look for a recent lead with the same email or phone.
+  // 2. Update that lead if it exists.
+  // 3. Create a new lead if it does not exist.
+  const existing = await findRecentLead(db, data, cutoff, now);
+  if (existing) {
+    return { action: "updated", lead: existing };
+  }
+
+  const newLead = await createLead(db, data, ip, now);
+  return { action: "inserted", lead: newLead };
+}
+
+async function findRecentLead(db, data, cutoff, now) {
+  return db.collection("leads").findOneAndUpdate(
     {
       $or: [{ email: data.email }, { phone: data.phone }],
       lastSubmittedAt: { $gte: cutoff },
@@ -101,11 +114,9 @@ export async function submitLead(db, data, { ip, now = new Date() }) {
       returnDocument: "after",
     }
   );
+}
 
-  if (existing) {
-    return { action: "updated", lead: existing };
-  }
-
+async function createLead(db, data, ip, now) {
   const newLead = {
     name: data.name,
     email: data.email,
@@ -128,8 +139,8 @@ export async function submitLead(db, data, { ip, now = new Date() }) {
     },
   };
 
-  const result = await leads.insertOne(newLead);
-  return { action: "inserted", lead: { ...newLead, _id: result.insertedId } };
+  const result = await db.collection("leads").insertOne(newLead);
+  return { ...newLead, _id: result.insertedId };
 }
 
 /**

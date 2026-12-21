@@ -86,6 +86,7 @@ export default function EnquiryPage() {
         text: res.data?.message || "Thanks! We've received your enquiry.",
       });
       setForm(INITIAL_FORM);
+      localStorage.setItem("leaddesk-lead-added", String(Date.now()));
     } catch {
       setStatusMessage({
         type: "error",

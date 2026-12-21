@@ -91,6 +91,10 @@ LeadDesk deploys as a **single Render Web Service**. In production, Express serv
   ```
 - **Option B — Free external scheduler (e.g. cron-job.org):** send a daily `GET` request to `https://<your-service>.onrender.com/api/cron/daily` with custom header `x-cron-secret: <your-secret>`.
 
+## Learning the code
+
+If the project feels too complex, start with [`LEARNING_GUIDE.md`](./LEARNING_GUIDE.md). It explains the request flow in plain language and identifies the first files to read.
+
 ## 50,000 leads/day, 20 staff: what breaks first and what would you change?
 
 At 50,000 leads/day (~0.6 writes/sec average, much higher in bursts), four things break first. First, unindexed or leading-wildcard `$regex` search and large `skip()` pagination degrade fast; I would add compound indexes (`{ createdAt: -1, budget: 1 }`), move to cursor pagination, and use MongoDB Atlas Search or text indexes for search. Second, `getLeadsForExport` loads every matching row into memory at once; I would stream CSV rows with a cursor or offload large exports to a background job that emails a download link. Third, our dedupe check (`findOneAndUpdate` then `insertOne`) has a small race window under concurrent duplicate submits, and MongoDB-backed rate limiting adds write load on every hit; I would move rate limiting to Redis and enforce dedupe with a time-bucketed unique key or atomic upsert. Fourth, inline webhook retries block request threads for seconds; I would push qualified events onto a durable queue (e.g. BullMQ/SQS) with separate retry workers. Finally, I would tune MongoDB connection pooling and add optimistic version checks (`updatedAt`/`version`) so two staff editing the same lead do not silently overwrite each other.
