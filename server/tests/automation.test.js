@@ -2,6 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { MongoClient } from "mongodb";
 import request from "supertest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { ensureIndexes } from "../src/db.js";
 import { createApp } from "../src/app.js";
 import { submitLead } from "../src/services/leads.js";
@@ -166,6 +169,32 @@ describe("daily cron endpoint", () => {
     expect(res.body.byStatus.new).toBe(1);
     expect(res.body.byBudget["Under 50k"]).toBe(1);
     expect(res.body.byBudget["10L+"]).toBe(0);
+  });
+});
+
+describe("production static fallback", () => {
+  it("serves the SPA when the built client directory exists", async () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), "leaddesk-dist-"));
+    fs.writeFileSync(path.join(distDir, "index.html"), "<!doctype html><title>LeadDesk</title>");
+
+    const app = createApp({ db, config: { ...config, isProduction: false }, clientDistPath: distDir });
+
+    const root = await request(app).get("/");
+    expect(root.status).toBe(200);
+    expect(root.text).toContain("LeadDesk");
+    expect(root.headers["cache-control"]).toContain("no-cache");
+
+    const spaRoute = await request(app).get("/admin");
+    expect(spaRoute.status).toBe(200);
+
+    fs.rmSync(distDir, { recursive: true, force: true });
+  });
+
+  it("marks API responses as non-cacheable", async () => {
+    const app = createApp({ db, config });
+    const res = await request(app).get("/api/health");
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toContain("no-store");
   });
 });
 
