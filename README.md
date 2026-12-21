@@ -2,6 +2,8 @@
 
 LeadDesk is a simple, readable full-stack lead manager built as a monorepo with React, Express, MongoDB Atlas, shared Zod validation, signed httpOnly session cookies, webhook notifications, and a daily summary endpoint.
 
+LeadDesk is deployed at **https://leaddesk-tzbw.onrender.com**.
+
 ## Project Structure
 
 ```text
@@ -25,7 +27,6 @@ LeadDesk/
 │       └── components/        # ProtectedRoute, StatusBadge, LeadRow
 ├── OPERATIONS.md              # Non-technical operations & troubleshooting guide
 ├── BUGHUNT.md                 # Part 3 security review and fixed login example
-├── render.yaml                # Single Render web service blueprint
 └── .env.example               # Required environment variable names
 ```
 
@@ -63,23 +64,29 @@ npm run lint
 
 Tests run with Vitest and `mongodb-memory-server`, covering shared validation, phone normalization, 24-hour deduplication, MongoDB rate limiting, honeypot handling, CSV injection escaping, admin authentication, webhook retries, and the `Asia/Kolkata` daily summary endpoint.
 
-## Production Build & Render Deployment
+## Production Build & Manual Render Deployment
 
-LeadDesk deploys as a **single Render Web Service**. In production, Express serves `client/dist` and falls back to `index.html` for non-`/api` routes.
+The live service is: **https://leaddesk-tzbw.onrender.com**.
 
-1. Push this repo to GitHub/GitLab.
-2. In Render, create a new **Web Service** connected to the repository (or use `render.yaml`).
-3. Configure:
-   - **Build Command:** `npm install && npm run build`
+LeadDesk deploys manually as a **single Render Web Service**. Do not use a Blueprint for this setup. In production, Express serves `client/dist` and falls back to `index.html` for non-`/api` routes.
+
+1. Push the `main` branch only after the branch has been reviewed.
+2. In Render, open **New > Web Service** and connect the LeadDesk repository.
+3. Select the repository root and configure:
+   - **Environment:** `Node`
+   - **Build Command:** `npm install --include=dev && npm run build`
    - **Start Command:** `npm start`
    - **Health Check Path:** `/api/health`
-4. Add Environment Variables in Render:
+4. In **Environment**, add these values without quoting secrets:
    - `NODE_ENV` = `production`
    - `MONGODB_URI`
    - `ADMIN_PASSWORD`
    - `SESSION_SECRET`
-   - `WEBHOOK_URL` (optional)
    - `CRON_SECRET`
+   - `WEBHOOK_URL` (optional)
+5. Deploy. Verify `/api/health`, the public lead form, and `/admin` on the live service.
+
+Never commit `.env`, secrets, or the live secret values to the repository.
 
 ### Daily Summary Cron Job
 
@@ -87,9 +94,9 @@ LeadDesk deploys as a **single Render Web Service**. In production, Express serv
 
 - **Option A — Render Cron Job:** schedule daily at `30 18 * * *` (00:00 IST) or `30 3 * * *` (09:00 IST) with command:
   ```bash
-  curl -sf -H "x-cron-secret: $CRON_SECRET" "https://<your-service>.onrender.com/api/cron/daily"
+  curl -sf -H "x-cron-secret: $CRON_SECRET" "https://leaddesk-tzbw.onrender.com/api/cron/daily"
   ```
-- **Option B — Free external scheduler (e.g. cron-job.org):** send a daily `GET` request to `https://<your-service>.onrender.com/api/cron/daily` with custom header `x-cron-secret: <your-secret>`.
+- **Option B — Free external scheduler (e.g. cron-job.org):** send a daily `GET` request to `https://leaddesk-tzbw.onrender.com/api/cron/daily` with custom header `x-cron-secret: <configured-CRON_SECRET>`.
 
 ## Learning the code
 
