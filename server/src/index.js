@@ -8,6 +8,23 @@ import { createApp } from "./app.js";
  */
 async function start() {
   const config = getConfig();
+
+  if (config.isProduction) {
+    const requiredVariables = [
+      ["MONGODB_URI", config.mongoUri],
+      ["ADMIN_PASSWORD", config.adminPassword],
+      ["SESSION_SECRET", config.sessionSecret],
+      ["CRON_SECRET", config.cronSecret],
+    ];
+    const missingVariables = requiredVariables
+      .filter(([, value]) => !value)
+      .map(([name]) => name);
+
+    if (missingVariables.length > 0) {
+      throw new Error(`Missing required environment variables: ${missingVariables.join(", ")}`);
+    }
+  }
+
   const db = await connectDb(config.mongoUri);
   await ensureIndexes(db);
 
