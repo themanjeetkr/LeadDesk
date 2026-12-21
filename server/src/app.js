@@ -44,6 +44,11 @@ export function createApp({
   app.use(express.json({ limit: "10kb" }));
   app.use(cookieParser());
 
+  app.use("/api", (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ ok: true });
   });
@@ -57,10 +62,21 @@ export function createApp({
     res.status(404).json({ error: "Not found" });
   });
 
-  // In production, serve the built Vite frontend from the same Render web service.
-  if (config.isProduction && fs.existsSync(clientDistPath)) {
-    app.use(express.static(clientDistPath));
+  // Serve the built Vite frontend whenever it exists. This prevents a missing or
+  // stale NODE_ENV setting from returning "Cannot GET /" after a successful build.
+  if (fs.existsSync(clientDistPath)) {
+    app.use(express.static(clientDistPath, {
+      index: false,
+      setHeaders(res, filePath) {
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.set("Cache-Control", "public, max-age=31536000, immutable");
+        } else {
+          res.set("Cache-Control", "no-cache");
+        }
+      },
+    }));
     app.get("*", (_req, res) => {
+      res.set("Cache-Control", "no-cache");
       res.sendFile(path.join(clientDistPath, "index.html"));
     });
   }

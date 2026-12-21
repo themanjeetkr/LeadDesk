@@ -39,43 +39,43 @@ export function escapeRegex(value) {
  */
 export const leadFormSchema = z.object({
   name: z
-    .string({ required_error: "Name is required", invalid_type_error: "Name must be text" })
+    .string({ error: "Name is required" })
     .trim()
     .min(2, "Name must be at least 2 characters")
     .max(100, "Name must be 100 characters or fewer"),
   email: z
-    .string({ required_error: "Email is required", invalid_type_error: "Email must be text" })
+    .string({ error: "Email is required" })
     .trim()
     .toLowerCase()
     .email("Enter a valid email address")
     .max(254, "Email is too long"),
   phone: z
-    .string({ required_error: "Phone is required", invalid_type_error: "Phone must be text" })
+    .string({ error: "Phone is required" })
     .transform((value) => normalizePhone(value))
     .refine((value) => /^[6-9]\d{9}$/.test(value), {
       message: "Enter a valid 10-digit Indian mobile number starting with 6-9",
     }),
   company: z
-    .string({ required_error: "Company is required", invalid_type_error: "Company must be text" })
+    .string({ error: "Company is required" })
     .trim()
     .min(1, "Company is required")
     .max(100, "Company must be 100 characters or fewer"),
   budget: z.enum(BUDGET_OPTIONS, {
-    errorMap: () => ({ message: "Please select a budget range" }),
+    error: "Please select a budget range",
   }),
   message: z
-    .string({ required_error: "Message is required", invalid_type_error: "Message must be text" })
+    .string({ error: "Message is required" })
     .trim()
     .min(10, "Message must be at least 10 characters")
     .max(1000, "Message must be 1000 characters or fewer"),
   // Honeypot field: hidden from humans; bots often fill it.
   website: z
-    .string({ invalid_type_error: "Invalid field value" })
+    .string({ error: "Invalid field value" })
     .optional(),
 });
 
 export const statusSchema = z.enum(LEAD_STATUSES, {
-  errorMap: () => ({ message: "Invalid lead status" }),
+  error: "Invalid lead status",
 });
 
 export const updateStatusSchema = z.object({
@@ -84,7 +84,7 @@ export const updateStatusSchema = z.object({
 
 export const loginSchema = z.object({
   password: z
-    .string({ required_error: "Password is required", invalid_type_error: "Password must be text" })
+    .string({ error: "Password is required" })
     .min(1, "Password is required")
     .max(200, "Password is too long"),
 });

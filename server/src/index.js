@@ -8,6 +8,35 @@ import { createApp } from "./app.js";
  */
 async function start() {
   const config = getConfig();
+
+  if (config.isProduction) {
+    const requiredVariables = [
+      ["MONGODB_URI", config.mongoUri],
+      ["ADMIN_PASSWORD", config.adminPassword],
+      ["SESSION_SECRET", config.sessionSecret],
+      ["CRON_SECRET", config.cronSecret],
+    ];
+    const missingVariables = requiredVariables
+      .filter(([, value]) => !value)
+      .map(([name]) => name);
+
+    if (missingVariables.length > 0) {
+      throw new Error(`Missing required environment variables: ${missingVariables.join(", ")}`);
+    }
+    if (!/^mongodb(?:\+srv)?:\/\//.test(config.mongoUri)) {
+      throw new Error("MONGODB_URI must be a valid mongodb:// or mongodb+srv:// connection string");
+    }
+    if (config.adminPassword.length < 8) {
+      throw new Error("ADMIN_PASSWORD must contain at least 8 characters");
+    }
+    if (config.sessionSecret.length < 32) {
+      throw new Error("SESSION_SECRET must contain at least 32 characters");
+    }
+    if (config.cronSecret.length < 16) {
+      throw new Error("CRON_SECRET must contain at least 16 characters");
+    }
+  }
+
   const db = await connectDb(config.mongoUri);
   await ensureIndexes(db);
 
